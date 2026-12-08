@@ -50,7 +50,8 @@ def main():
 
     analysis_prompt = (EXTENSION / "analysis-prompt.js").read_text()
     for marker in [
-        'ANALYSIS_PROMPT_VERSION = "evidence-v14"',
+        "ANALYSIS_PROMPT_SPEC",
+        "ANALYSIS_PROMPT_VERSION",
         "buildModelInput",
         "<capture_context>",
         "<evidence_index>",
@@ -67,7 +68,7 @@ def main():
 
     archive_prompt = (EXTENSION / "archive-prompt.js").read_text()
     for marker in [
-        'ARCHIVE_PROMPT_VERSION = "archive-v2"',
+        "ARCHIVE_PROMPT_VERSION",
         "buildArchivePrompt",
         "archiveOutputRoot",
     ]:

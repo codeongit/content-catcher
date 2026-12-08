@@ -1,9 +1,29 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ANALYSIS_PROMPT_VERSION, buildModelInput } from "../extension/analysis-prompt.js";
+import { createHash } from "node:crypto";
+import { ANALYSIS_PROMPT_SPEC, ANALYSIS_PROMPT_VERSION, buildModelInput } from "../extension/analysis-prompt.js";
 import { buildEvidenceIndex } from "../extension/evidence-index.js";
 
 // These tests validate assembled handoff instructions and data, not model output quality.
+test("Structured specification preserves the evidence-v14 contract", () => {
+  assert.deepEqual(Object.keys(ANALYSIS_PROMPT_SPEC), ["version", "task", "output", "rules"]);
+  assert.equal(typeof ANALYSIS_PROMPT_SPEC.version, "string");
+  assert.equal(ANALYSIS_PROMPT_VERSION, ANALYSIS_PROMPT_SPEC.version);
+  assert.equal(typeof ANALYSIS_PROMPT_SPEC.task, "string");
+  assert.ok(ANALYSIS_PROMPT_SPEC.task.trim());
+  for (const key of ["output", "rules"]) {
+    assert.ok(Array.isArray(ANALYSIS_PROMPT_SPEC[key]));
+    assert.ok(ANALYSIS_PROMPT_SPEC[key].length > 0);
+    assert.ok(ANALYSIS_PROMPT_SPEC[key].every((line) => typeof line === "string" && line.trim()));
+  }
+
+  const input = buildModelInput({ markdown: "# 合成文章\n\n共享规则减少重复定义；整体效果未验证。\n" });
+  const contract = input.split("<analysis_settings>")[0];
+  // Captured before the structural refactor; retaining v14 requires identical instructions.
+  assert.equal(createHash("sha256").update(contract).digest("hex"),
+    "b2e621c59b2988fd5369b9af0a3c2ff0ce781b533f586103126fb4b2762fd8c2");
+});
+
 test("Defaults explain the article's core logic and takeaways without a fixed point count", () => {
   for (const markdown of [
     "## 合成方法\n\n共享规则可减少重复定义。例如两份手册引用同一规则；整体效率未验证。别名设置只是局部示例。\n",

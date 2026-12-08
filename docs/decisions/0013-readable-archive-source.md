@@ -3,6 +3,7 @@
 - Status: Accepted
 - Date: 2026-09-18
 - Partially supersedes: [ADR-0010](0010-on-demand-obsidian-archive.md) 的收藏提示版本与原文呈现约定；材料检查、设置接口、权限、重复冲突及写入边界继续有效。
+- Partially superseded by: [ADR-0024](0024-structured-prompts-and-archive-summary.md)（2026-11-17）：收藏提示升级为 `archive-v3`，增加摘要及比较；本决策的原文直接呈现和保留内部代码块约定继续有效。
 
 ## Context
 

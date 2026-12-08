@@ -4,6 +4,7 @@
 - Date: 2026-09-14
 - Extends: [ADR-0009](0009-conversational-feedback.md)
 - Partially superseded by: [ADR-0013](0013-readable-archive-source.md)（2026-09-18）：收藏提示升级为 `archive-v2`，统一原文直接呈现 Markdown。以下保留原决策正文，其余接口与安全边界继续有效。
+- Partially superseded by: [ADR-0024](0024-structured-prompts-and-archive-summary.md)（2026-11-17）：收藏时增加结构化摘要与实际分析版本，允许外部模型在配置目录内只读比较最多三篇相关笔记；新文章材料仍限当前对话，同源同名冲突与不覆盖规则继续有效。
 
 ## Context
 
