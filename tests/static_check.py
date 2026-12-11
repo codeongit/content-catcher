@@ -22,6 +22,7 @@ def main():
         "analysis-prompt.js",
         "evidence-index.js",
         "analysis-settings.js",
+        "feedback-prompt.js",
         "archive-prompt.js",
     ]
     for filename in required:
@@ -33,6 +34,8 @@ def main():
     assert '<script type="module" src="popup.js"></script>' in html
     assert 'href="popup.css"' in html
     assert 'id="copyForAi"' in html
+    assert 'id="copyEvidence"' in html
+    assert 'id="copyFeedbackPrompt"' in html
     assert 'id="copyArchivePrompt"' in html
     assert 'id="archiveOutputRoot"' in html
     assert 'id="readiness"' in html
@@ -46,6 +49,7 @@ def main():
     assert "copyArchivePrompt" in popup
     assert "renderReadiness" in popup
     assert 'from "./analysis-prompt.js"' in popup
+    assert 'from "./feedback-prompt.js"' in popup
     assert 'from "./archive-prompt.js"' in popup
 
     analysis_prompt = (EXTENSION / "analysis-prompt.js").read_text()
@@ -54,12 +58,9 @@ def main():
         "ANALYSIS_PROMPT_VERSION",
         "buildModelInput",
         "<capture_context>",
+        "buildEvidenceLookup",
         "<evidence_index>",
-        "buildEvidenceIndex",
-        "cleanupStages",
         "<captured_content>",
-        "imagePixelsTranscribed",
-        "externalLinksVerified",
     ]:
         assert marker in analysis_prompt, f"Missing analysis prompt capability: {marker}"
 

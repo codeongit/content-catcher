@@ -1,5 +1,6 @@
-import { buildModelInput } from "./analysis-prompt.js";
+import { buildEvidenceLookup, buildModelInput } from "./analysis-prompt.js";
 import { buildArchivePrompt } from "./archive-prompt.js";
+import { buildFeedbackPrompt } from "./feedback-prompt.js";
 import { DEFAULT_ANALYSIS_SETTINGS, loadAnalysisSettings, saveAnalysisSettings } from "./analysis-settings.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -14,8 +15,8 @@ function renderSettings() {
   $("#archiveOutputRoot").value = activeSettings.archiveOutputRoot;
 }
 
-function showSettingsStatus(message, isError = false) {
-  const status = $("#settingsStatus");
+function showStatus(selector, message, isError = false) {
+  const status = $(selector);
   status.textContent = message;
   status.classList.remove("hidden");
   status.classList.toggle("settingsError", isError);
@@ -32,21 +33,25 @@ function saveSettings(candidate, successMessage) {
   try {
     activeSettings = saveAnalysisSettings(window.localStorage, candidate);
     renderSettings();
-    showSettingsStatus(successMessage);
+    showStatus("#settingsStatus", successMessage);
   } catch (error) {
-    showSettingsStatus(`设置保存失败：${error?.message || String(error)}。继续使用上次有效设置。`, true);
+    showStatus("#settingsStatus", `设置保存失败：${error?.message || String(error)}。继续使用上次有效设置。`, true);
   }
 }
 
 try {
   activeSettings = loadAnalysisSettings(window.localStorage);
 } catch (error) {
-  showSettingsStatus(`分析设置读取失败，已使用默认设置：${error?.message || String(error)}`, true);
+  showStatus("#settingsStatus", `分析设置读取失败，已使用默认设置：${error?.message || String(error)}`, true);
 }
 renderSettings();
 
 function show(name) {
   Object.entries(views).forEach(([key, node]) => node.classList.toggle("hidden", key !== name));
+  $("#evidenceLookup").classList.toggle("hidden", name === "loading");
+  $("#evidenceSourceFields").classList.toggle("hidden", name === "result");
+  $("#evidenceArticle").classList.toggle("hidden", name !== "result");
+  $("#evidenceStatus").classList.add("hidden");
 }
 
 function safeFilename(value) {
@@ -78,7 +83,18 @@ function showCopied(button, idleLabel) {
   setTimeout(() => { button.textContent = idleLabel; }, 1200);
 }
 
+async function copyFollowup(statusSelector, label, buildContent) {
+  try {
+    const content = buildContent();
+    await navigator.clipboard.writeText(content);
+    showStatus(statusSelector, `${label}已复制。`);
+  } catch (error) {
+    showStatus(statusSelector, `${label}复制失败：${error?.message || String(error)}`, true);
+  }
+}
+
 async function extract() {
+  article = null;
   show("loading");
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -89,6 +105,7 @@ async function extract() {
     article = parsed.article;
     activeView = "markdown";
     $("#title").textContent = article.title || "未命名文章";
+    $("#evidenceArticle").textContent = `使用本次抓取稿《${$("#title").textContent}》。`;
     $("#author").textContent = article.author || article.siteName || "未知作者";
     $("#stats").textContent = `${article.characterCount.toLocaleString()} 字 · ${article.imageCount} 图`;
     $("#source").href = article.url;
@@ -119,6 +136,24 @@ $("#copyForAi").addEventListener("click", async () => {
   if (!article) return;
   await navigator.clipboard.writeText(buildModelInput(article, activeSettings));
   showCopied($("#copyForAi"), "复制给模型");
+});
+$("#copyFeedbackPrompt").addEventListener("click", () => {
+  return copyFollowup("#feedbackStatus", "反馈保存指令", () => {
+    return buildFeedbackPrompt({ feedbackOutputRoot: activeSettings.feedbackOutputRoot });
+  });
+});
+$("#evidenceQuery").addEventListener("input", () => {
+  $("#copyEvidence").textContent = $("#evidenceQuery").value.trim() ? "复制匹配段落位置" : "复制章节目录";
+  $("#evidenceStatus").classList.add("hidden");
+});
+$("#evidenceSource").addEventListener("input", () => $("#evidenceStatus").classList.add("hidden"));
+$("#copyEvidence").addEventListener("click", () => {
+  const query = $("#evidenceQuery").value.trim();
+  return copyFollowup("#evidenceStatus", query ? "段落位置" : "章节目录", () => {
+    const markdown = article ? article.markdown : $("#evidenceSource").value;
+    if (!markdown.trim()) throw new Error("请先粘贴原样抓取稿。");
+    return buildEvidenceLookup(markdown, query);
+  });
 });
 $("#copyArchivePrompt").addEventListener("click", async () => {
   const button = $("#copyArchivePrompt");

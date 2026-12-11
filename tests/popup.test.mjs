@@ -3,6 +3,8 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { JSDOM } from "jsdom";
 import { ANALYSIS_SETTINGS_KEY, DEFAULT_ANALYSIS_SETTINGS } from "../extension/analysis-settings.js";
+import { buildEvidenceLookup } from "../extension/analysis-prompt.js";
+import { buildFeedbackPrompt } from "../extension/feedback-prompt.js";
 import { buildArchivePrompt } from "../extension/archive-prompt.js";
 
 const article = {
@@ -25,7 +27,6 @@ const customSettings = {
   feedbackOutputRoot: "/tmp/content-catcher-feedback",
   archiveOutputRoot: "/tmp/obsidian-articles"
 };
-const promptSettings = ({ preferences, feedbackOutputRoot }) => ({ preferences, feedbackOutputRoot });
 let popupId = 0;
 
 function memoryStorage(initialSettings) {
@@ -64,7 +65,10 @@ async function withPopup(options = {}, run) {
     $(selector).click();
     await new Promise((resolve) => setImmediate(resolve));
   };
-  const copiedSettings = () => JSON.parse(copied.at(-1).match(/<analysis_settings>\n([\s\S]*?)\n<\/analysis_settings>/)[1]);
+  const copiedSettings = () => {
+    const match = copied.at(-1).match(/<analysis_settings>\n([\s\S]*?)\n<\/analysis_settings>/);
+    return match ? JSON.parse(match[1]) : null;
+  };
   Object.defineProperty(dom.window, "localStorage", {
     configurable: true,
     get() {
@@ -133,12 +137,12 @@ test("Popup defaults to collapsed settings and preserves all article exports", a
     assert.match($("#preferencesHelp").textContent, /默认使用通俗中文和短段落/);
     assert.match($("#preferencesHelp").textContent, /保存偏好可调整相应表达方式/);
     assert.match($("#preferencesHelp").textContent, /聊天中的修改不会自动同步/);
-    assert.match($("#feedbackHelp").textContent, /明确要求记录反馈/);
-    assert.match($("#feedbackHelp").textContent, /无法读取外部聊天或确认保存结果/);
+    assert.match($("#feedbackHelp").textContent, /使用上次保存的目录/);
 
     await click("#copyForAi");
-    assert.match(copied.at(-1), /"promptVersion": "evidence-v14"/);
-    assert.deepEqual(copiedSettings(), promptSettings(DEFAULT_ANALYSIS_SETTINGS));
+    assert.match(copied.at(-1), /"promptVersion": "evidence-v15"/);
+    assert.deepEqual(copiedSettings(), null);
+    assert.doesNotMatch(copied.at(-1), /feedbackOutputRoot|<evidence_index>/);
     assert.ok(copied.at(-1).endsWith(`<captured_content>\n${article.markdown}</captured_content>`));
     assert.equal(storage.entries.size, 0, "copy must not persist article or settings");
     assert.equal(storage.writes.length, 0);
@@ -186,21 +190,28 @@ test("Popup uses only saved settings and persists them across reopening", async 
     $("#feedbackOutputRoot").value = customSettings.feedbackOutputRoot;
     $("#archiveOutputRoot").value = customSettings.archiveOutputRoot;
     await click("#copyForAi");
-    assert.deepEqual(copiedSettings(), promptSettings(DEFAULT_ANALYSIS_SETTINGS), "unsaved drafts must not affect analysis");
+    assert.deepEqual(copiedSettings(), null, "unsaved drafts must not affect analysis");
+    await click("#copyFeedbackPrompt");
+    assert.equal(copied.at(-1), buildFeedbackPrompt({ feedbackOutputRoot: DEFAULT_ANALYSIS_SETTINGS.feedbackOutputRoot }));
     await click("#copyArchivePrompt");
     assert.equal(copied.at(-1), buildArchivePrompt({ archiveOutputRoot: DEFAULT_ANALYSIS_SETTINGS.archiveOutputRoot }), "unsaved drafts must not affect archive instructions");
     await click("#saveSettings");
     assert.match($("#settingsStatus").textContent, /设置已保存/);
     await click("#copyForAi");
-    assert.deepEqual(copiedSettings(), promptSettings(customSettings));
+    assert.deepEqual(copiedSettings(), { preferences: customSettings.preferences });
+    await click("#copyFeedbackPrompt");
+    assert.equal(copied.at(-1), buildFeedbackPrompt({ feedbackOutputRoot: customSettings.feedbackOutputRoot }));
     await click("#copyArchivePrompt");
     assert.equal(copied.at(-1), buildArchivePrompt({ archiveOutputRoot: customSettings.archiveOutputRoot }));
     assert.deepEqual(JSON.parse(storage.getItem(ANALYSIS_SETTINGS_KEY)), customSettings);
     assert.equal(storage.entries.size, 1);
     $("#analysisPreferences").value = "未保存的第二次修改";
+    $("#feedbackOutputRoot").value = "/tmp/unsaved-feedback";
     $("#archiveOutputRoot").value = "/tmp/unsaved-archive";
     await click("#copyForAi");
-    assert.deepEqual(copiedSettings(), promptSettings(customSettings));
+    assert.deepEqual(copiedSettings(), { preferences: customSettings.preferences });
+    await click("#copyFeedbackPrompt");
+    assert.equal(copied.at(-1), buildFeedbackPrompt({ feedbackOutputRoot: customSettings.feedbackOutputRoot }));
     await click("#copyArchivePrompt");
     assert.equal(copied.at(-1), buildArchivePrompt({ archiveOutputRoot: customSettings.archiveOutputRoot }));
   });
@@ -210,7 +221,7 @@ test("Popup uses only saved settings and persists them across reopening", async 
     assert.equal($("#feedbackOutputRoot").value, customSettings.feedbackOutputRoot);
     assert.equal($("#archiveOutputRoot").value, customSettings.archiveOutputRoot);
     await click("#copyForAi");
-    assert.deepEqual(copiedSettings(), promptSettings(customSettings));
+    assert.deepEqual(copiedSettings(), { preferences: customSettings.preferences });
     await click("#copyArchivePrompt");
     assert.equal(copied.at(-1), buildArchivePrompt({ archiveOutputRoot: customSettings.archiveOutputRoot }));
   });
@@ -225,13 +236,13 @@ test("Popup restores and persists defaults", async () => {
     assert.equal($("#feedbackOutputRoot").value, DEFAULT_ANALYSIS_SETTINGS.feedbackOutputRoot);
     assert.equal($("#archiveOutputRoot").value, DEFAULT_ANALYSIS_SETTINGS.archiveOutputRoot);
     await click("#copyForAi");
-    assert.deepEqual(copiedSettings(), promptSettings(DEFAULT_ANALYSIS_SETTINGS));
+    assert.deepEqual(copiedSettings(), null);
     await click("#copyArchivePrompt");
     assert.equal(copied.at(-1), buildArchivePrompt({ archiveOutputRoot: DEFAULT_ANALYSIS_SETTINGS.archiveOutputRoot }));
   });
   await withPopup({ storage }, async ({ click, copied, copiedSettings }) => {
     await click("#copyForAi");
-    assert.deepEqual(copiedSettings(), promptSettings(DEFAULT_ANALYSIS_SETTINGS));
+    assert.deepEqual(copiedSettings(), null);
     await click("#copyArchivePrompt");
     assert.equal(copied.at(-1), buildArchivePrompt({ archiveOutputRoot: DEFAULT_ANALYSIS_SETTINGS.archiveOutputRoot }));
   });
@@ -247,7 +258,7 @@ test("Popup rejects invalid directories without replacing the last valid setting
       assert.equal($("#settingsStatus").classList.contains("settingsError"), true);
       assert.match($("#settingsStatus").textContent, /设置保存失败/);
       await click("#copyForAi");
-      assert.deepEqual(copiedSettings(), promptSettings(customSettings));
+      assert.deepEqual(copiedSettings(), { preferences: customSettings.preferences });
       assert.deepEqual(JSON.parse(storage.getItem(ANALYSIS_SETTINGS_KEY)), customSettings);
     }
     for (const path of ["", "relative/archive", "C:relative", "/tmp/\u0007archive"]) {
@@ -265,7 +276,9 @@ test("Popup rejects invalid directories without replacing the last valid setting
     await click("#saveSettings");
     assert.equal($("#settingsStatus").classList.contains("settingsError"), false);
     await click("#copyForAi");
-    assert.equal(copiedSettings().feedbackOutputRoot, "C:\\feedback");
+    assert.deepEqual(copiedSettings(), { preferences: customSettings.preferences });
+    await click("#copyFeedbackPrompt");
+    assert.equal(copied.at(-1), buildFeedbackPrompt({ feedbackOutputRoot: "C:\\feedback" }));
     await click("#copyArchivePrompt");
     assert.equal(copied.at(-1), buildArchivePrompt({ archiveOutputRoot: "D:\\articles" }));
   });
@@ -290,20 +303,20 @@ test("Popup reports corrupt or unreadable storage and keeps default analysis ava
       assert.match($("#settingsStatus").textContent, /读取失败，已使用默认设置/);
       assert.equal($("#archiveOutputRoot").value, DEFAULT_ANALYSIS_SETTINGS.archiveOutputRoot);
       await click("#copyForAi");
-      assert.deepEqual(copiedSettings(), promptSettings(DEFAULT_ANALYSIS_SETTINGS));
+      assert.deepEqual(copiedSettings(), null);
     });
   }
 });
 
 test("Popup fills the archive default for valid legacy settings without rewriting storage", async () => {
-  const legacySettings = promptSettings(customSettings);
+  const legacySettings = { preferences: customSettings.preferences, feedbackOutputRoot: customSettings.feedbackOutputRoot };
   const storage = memoryStorage(legacySettings);
   await withPopup({ storage }, async ({ $, click, copied, copiedSettings }) => {
     assert.equal($("#settingsStatus").classList.contains("hidden"), true);
     assert.equal($("#archiveOutputRoot").value, DEFAULT_ANALYSIS_SETTINGS.archiveOutputRoot);
     assert.equal(storage.writes.length, 0, "loading legacy settings must not migrate them eagerly");
     await click("#copyForAi");
-    assert.deepEqual(copiedSettings(), legacySettings);
+    assert.deepEqual(copiedSettings(), { preferences: customSettings.preferences });
     await click("#copyArchivePrompt");
     assert.equal(copied.at(-1), buildArchivePrompt({ archiveOutputRoot: DEFAULT_ANALYSIS_SETTINGS.archiveOutputRoot }));
     assert.deepEqual(JSON.parse(storage.getItem(ANALYSIS_SETTINGS_KEY)), legacySettings);
@@ -321,13 +334,13 @@ test("Popup save and reset failures retain active settings and report failure", 
     assert.match($("#settingsStatus").textContent, /设置保存失败.*继续使用上次有效设置/);
     assert.equal($("#analysisPreferences").value, "未保存的偏好", "keep draft for retry");
     await click("#copyForAi");
-    assert.deepEqual(copiedSettings(), promptSettings(customSettings));
+    assert.deepEqual(copiedSettings(), { preferences: customSettings.preferences });
     await click("#copyArchivePrompt");
     assert.equal(copied.at(-1), buildArchivePrompt({ archiveOutputRoot: customSettings.archiveOutputRoot }));
     await click("#resetSettings");
     assert.match($("#settingsStatus").textContent, /设置保存失败/);
     await click("#copyForAi");
-    assert.deepEqual(copiedSettings(), promptSettings(customSettings));
+    assert.deepEqual(copiedSettings(), { preferences: customSettings.preferences });
     assert.deepEqual(JSON.parse(storage.getItem(ANALYSIS_SETTINGS_KEY)), customSettings);
   });
   await withPopup({ storageAccessError: true }, async ({ $, click, copiedSettings }) => {
@@ -335,11 +348,11 @@ test("Popup save and reset failures retain active settings and report failure", 
     await click("#saveSettings");
     assert.match($("#settingsStatus").textContent, /设置保存失败/);
     await click("#copyForAi");
-    assert.deepEqual(copiedSettings(), promptSettings(DEFAULT_ANALYSIS_SETTINGS));
+    assert.deepEqual(copiedSettings(), null);
   });
 });
 
-test("Archive instructions copy from idle, loading, error, and result without page or storage side effects", async () => {
+test("Feedback and archive instructions copy from idle, loading, error, and result without page or storage side effects", async () => {
   const scenarios = [
     { name: "idle", options: { autoExtract: false } },
     { name: "loading", options: { autoExtract: false, executeScript: () => new Promise(() => {}) }, start: true },
@@ -357,10 +370,70 @@ test("Archive instructions copy from idle, loading, error, and result without pa
       assert.equal($("#copyArchivePrompt").textContent, "已复制");
       assert.match($("#archiveStatus").textContent, /收藏指令已复制/);
       assert.equal($("#archiveStatus").classList.contains("archiveError"), false);
+      assert.ok($("#analysisSettings").contains($("#copyFeedbackPrompt")));
+      await click("#copyFeedbackPrompt");
+      assert.equal(copied.at(-1), buildFeedbackPrompt({ feedbackOutputRoot: customSettings.feedbackOutputRoot }));
+      assert.match($("#feedbackStatus").textContent, /反馈保存指令已复制/);
+      assert.equal($("#feedbackStatus").classList.contains("settingsError"), false);
       assert.deepEqual({ tabs: calls.tabsQuery.length, scripts: calls.executeScript.length, writes: storage.writes.length }, before);
       assert.equal(downloads.length, 0);
     });
   }
+});
+
+test("Evidence lookup uses pasted Markdown on reopening and switches to the captured original on extraction", async () => {
+  await withPopup({ autoExtract: false }, async ({ $, click, clipboardAttempts, copied, storage, calls }) => {
+    assert.equal($("#evidenceLookup").open, false);
+    $("#evidenceLookup").open = true;
+    assert.equal($("#evidenceSourceFields").classList.contains("hidden"), false);
+    await click("#copyEvidence");
+    assert.equal(clipboardAttempts.length, 0);
+    assert.match($("#evidenceStatus").textContent, /请先粘贴/);
+    $("#evidenceSource").value = "一段没有标题的正文。";
+    await click("#copyEvidence");
+    assert.equal(clipboardAttempts.length, 0);
+    assert.match($("#evidenceStatus").textContent, /没有可复制的章节标题/);
+
+    const previous = "---\ntitle: 先前文章\n---\n\n# 第一章\n\n仅供定位的句子。\n";
+    $("#evidenceSource").value = previous;
+    await click("#copyEvidence");
+    assert.equal(copied.at(-1), buildEvidenceLookup(previous));
+    $("#evidenceQuery").value = "仅供定位";
+    $("#evidenceQuery").dispatchEvent(new window.Event("input"));
+    assert.equal($("#copyEvidence").textContent, "复制匹配段落位置");
+    await click("#copyEvidence");
+    assert.equal(copied.at(-1), buildEvidenceLookup(previous, "仅供定位"));
+    assert.equal(calls.tabsQuery.length, 0);
+    assert.equal(calls.executeScript.length, 0);
+
+    await click("#extract");
+    assert.equal($("#evidenceSourceFields").classList.contains("hidden"), true);
+    assert.match($("#evidenceArticle").textContent, /本次抓取稿《合成文章》/);
+    const attemptsBeforeMiss = clipboardAttempts.length;
+    await click("#copyEvidence");
+    assert.equal(clipboardAttempts.length, attemptsBeforeMiss, "a miss must preserve the clipboard");
+    assert.match($("#evidenceStatus").textContent, /没有找到|未找到/);
+    await click('[data-view="text"]');
+    $("#preview").value = previous;
+    $("#evidenceQuery").value = "合成正文";
+    await click("#copyEvidence");
+    assert.equal(copied.at(-1), buildEvidenceLookup(article.markdown, "合成正文"));
+    assert.equal(calls.executeScript.length, 1, "looking up evidence must not re-extract");
+    assert.equal(storage.writes.length, 0);
+  });
+});
+
+test("Feedback and lookup clipboard failures remain visible", async () => {
+  await withPopup({ clipboardError: new Error("Clipboard denied") }, async ({ $, click, copied, clipboardAttempts }) => {
+    for (const [button, status] of [["#copyFeedbackPrompt", "#feedbackStatus"], ["#copyEvidence", "#evidenceStatus"]]) {
+      await click(button);
+      assert.equal($(status).classList.contains("hidden"), false);
+      assert.equal($(status).classList.contains("settingsError"), true);
+      assert.match($(status).textContent, /复制失败.*Clipboard denied/);
+    }
+    assert.equal(clipboardAttempts.length, 2);
+    assert.equal(copied.length, 0);
+  });
 });
 
 test("Archive clipboard failure is visible and never reports success", async () => {

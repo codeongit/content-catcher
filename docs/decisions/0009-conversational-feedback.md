@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-09-14
+- Partially superseded by: [ADR-0025](0025-on-demand-analysis-context.md)（2026-12-11）：反馈目录和写入规则改由用户按需复制，日常输入只传实际填写的偏好。
 - Partially superseded by: [ADR-0021](0021-concise-article-analysis.md)（2026-11-04）：默认五部分输出改为一句话主旨与要点；本地偏好、对话修订与按需反馈边界继续有效。
 - Extends: [ADR-0008](0008-evidence-grounded-model-handoff.md)
 - Partially supersedes: ADR-0008 的固定输出格式要求；保留证据评价和资料边界。

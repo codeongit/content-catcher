@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-16
+- Partially superseded by: [ADR-0025](0025-on-demand-analysis-context.md)（2026-12-11）：分析提示升至 `evidence-v15`，保留先讲核心逻辑、再提炼借鉴价值的要求。
 - Partially supersedes: [ADR-0021](0021-concise-article-analysis.md)、[ADR-0022](0022-focused-article-points.md) 的提示版本、固定 2–3 个要点及借鉴内容仅融入要点的组织安排；完整主张、证据核对、偏好、后续交接和安全边界继续有效。
 - Partially superseded by: [ADR-0024](0024-structured-prompts-and-archive-summary.md)（2026-11-17）：仅替代保持 `archive-v2` 的安排；分析源码改为四字段规格，`evidence-v14` 的组装结果、日常表达与证据边界继续有效。
 

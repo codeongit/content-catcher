@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-10-03
+- Partially superseded by: [ADR-0025](0025-on-demand-analysis-context.md)（2026-12-11）：精确定位改为独立查询，日常回答继续用原文章节名和短引文。
 - Partially superseded by: [ADR-0015](0015-core-decision-prioritization.md) 的提示版本；引用表达与核对边界继续有效。
 - Partially supersedes: [ADR-0012](0012-decision-oriented-plain-language-analysis.md) 的提示版本和回答引用表达；证据评价与其他边界继续有效。
 
