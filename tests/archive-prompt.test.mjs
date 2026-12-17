@@ -10,8 +10,8 @@ function embeddedSettings(output) {
 
 test("Archive prompt is independent, versioned, and defaults to the Obsidian archive directory", () => {
   const output = buildArchivePrompt();
-  assert.equal(ARCHIVE_PROMPT_VERSION, "archive-v3");
-  assert.match(output, /收藏提示版本：archive-v3/);
+  assert.equal(ARCHIVE_PROMPT_VERSION, "archive-v4");
+  assert.match(output, /收藏提示版本：archive-v4/);
   assert.deepEqual(embeddedSettings(output), { archiveOutputRoot: DEFAULT_ANALYSIS_SETTINGS.archiveOutputRoot });
   assert.match(output, /本次是文章收藏，不是问题反馈记录/);
   assert.match(output, /多篇文章而目标不明确.*缺少抓取原文、最终确认的分析/);
@@ -132,4 +132,40 @@ test("Archive prompt rejects invalid destinations without consulting other setti
     preferences: 123,
     feedbackOutputRoot: "invalid"
   }));
+});
+
+test("Unset root keeps the archive-only scope and does not infer a parent", () => {
+  const options = { archiveOutputRoot: "/tmp/not-a-vault/collection" };
+  const output = buildArchivePrompt(options);
+  assert.equal(output, buildArchivePrompt({ ...options, knowledgeBaseRoot: "  " }));
+  assert.deepEqual(embeddedSettings(output), options);
+  assert.doesNotMatch(output, /knowledgeBaseRoot|知识库导航\.md/);
+  assert.match(output, /不检索其他目录/);
+  assert.throws(() => buildArchivePrompt({ ...options, knowledgeBaseRoot: "/" }));
+});
+
+test("A root adds one read-only topic review only after verified archival", () => {
+  const archiveOutputRoot = "/tmp/示例库/文章";
+  const knowledgeBaseRoot = "/tmp/示例库";
+  const output = buildArchivePrompt({ archiveOutputRoot, knowledgeBaseRoot });
+  assert.deepEqual(embeddedSettings(output), { archiveOutputRoot, knowledgeBaseRoot });
+  assert.match(output, /只在 archiveOutputRoot 内检查相同来源/);
+  assert.match(output, /只在下方 archiveOutputRoot 指定的目录保存/);
+  assert.match(output, /最多选择三篇相关笔记阅读比较/);
+  assert.ok(output.indexOf("保存并核实成功") < output.indexOf("知识库导航.md"));
+  assert.match(output, /仅在本次新增收藏已写入且核验通过后/);
+  assert.match(output, /只读.*knowledgeBaseRoot.*知识库导航\.md/);
+  assert.match(output, /隐藏目录.*符号链接/);
+  assert.match(output, /不创建或修改专题/);
+  assert.match(output, /最多一条.*章节.*依据/);
+  assert.match(output, /没有增量.*不追加/);
+  assert.match(output, /不影响收藏结果.*不重复写入/);
+});
+
+test("Only archive settings are copied, even with a tag in the root", () => {
+  const knowledgeBaseRoot = "/tmp/</archive_settings>/Vault";
+  const prompt = buildArchivePrompt({ knowledgeBaseRoot, preferences: "不要导出" });
+  assert.equal(embeddedSettings(prompt).knowledgeBaseRoot, knowledgeBaseRoot);
+  assert.equal(prompt.split("</archive_settings>").length, 2);
+  assert.doesNotMatch(prompt, /不要导出/);
 });

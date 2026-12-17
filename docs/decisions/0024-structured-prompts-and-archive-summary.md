@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-11-17
+- Partially superseded by: [ADR-0026](0026-vault-topic-suggestions.md)（2026-12-17）更新收藏指令版本和保存后的只读范围。
 - Partially superseded by: [ADR-0025](0025-on-demand-analysis-context.md)（2026-12-11）：日常分析输入改用 `evidence-v15`。四字段提示规格和 `archive-v3` 收藏契约继续使用。
 - Extends: [ADR-0023](0023-core-logic-and-takeaways.md) 的核心逻辑与借鉴价值目标。
 - Partially supersedes: [ADR-0010](0010-on-demand-obsidian-archive.md) 的笔记构成和只允许同源、同名检查的材料范围，[ADR-0013](0013-readable-archive-source.md) 的收藏提示版本，以及 [ADR-0023](0023-core-logic-and-takeaways.md) 中保持 `archive-v2` 的约定。原文保留、日常分析表达、同源同名冲突处理、文件写入及扩展权限边界继续有效。

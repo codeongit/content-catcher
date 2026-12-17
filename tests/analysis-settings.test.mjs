@@ -16,12 +16,14 @@ test("Settings round-trip only preferences and destinations, with fresh defaults
     preferences: "  简短一点\n少用表格  ",
     feedbackOutputRoot: "  /tmp/反馈记录  ",
     archiveOutputRoot: "  /tmp/文章收藏  ",
+    knowledgeBaseRoot: "  /tmp/笔记  ",
     article: "不得存储的文章"
   });
   assert.deepEqual(loadAnalysisSettings(storage), saved);
   assert.equal(saved.preferences, "简短一点\n少用表格");
   assert.equal(saved.feedbackOutputRoot, "/tmp/反馈记录");
   assert.equal(saved.archiveOutputRoot, "/tmp/文章收藏");
+  assert.equal(saved.knowledgeBaseRoot, "/tmp/笔记");
   assert.deepEqual([...data.keys()], [ANALYSIS_SETTINGS_KEY]);
   assert.doesNotMatch(data.get(ANALYSIS_SETTINGS_KEY), /不得存储的文章/);
   saveAnalysisSettings(storage, DEFAULT_ANALYSIS_SETTINGS);
@@ -46,7 +48,7 @@ test("Legacy settings gain the default archive directory without an eager storag
     getItem: () => JSON.stringify(legacy),
     setItem: () => { writes += 1; }
   });
-  assert.deepEqual(loaded, { ...legacy, archiveOutputRoot: DEFAULT_ANALYSIS_SETTINGS.archiveOutputRoot });
+  assert.deepEqual(loaded, { ...DEFAULT_ANALYSIS_SETTINGS, ...legacy });
   assert.equal(writes, 0);
 });
 
@@ -59,4 +61,26 @@ test("Storage and malformed settings failures reach the UI instead of masqueradi
   let writes = 0;
   assert.throws(() => saveAnalysisSettings({ setItem: () => { writes += 1; } }, { feedbackOutputRoot: "relative" }));
   assert.equal(writes, 0);
+});
+
+test("Existing vaults do not opt in to broader reads when upgrading", () => {
+  const stored = { archiveOutputRoot: "/tmp/old/archive", preferences: "保留" };
+  const settings = loadAnalysisSettings({ getItem: () => JSON.stringify(stored) });
+  assert.equal(settings.knowledgeBaseRoot, "");
+  assert.equal(settings.archiveOutputRoot, stored.archiveOutputRoot);
+  assert.equal(settings.preferences, stored.preferences);
+  assert.equal(normalizeAnalysisSettings({ knowledgeBaseRoot: "  " }).knowledgeBaseRoot, "");
+});
+
+test("The optional knowledge base accepts a single absolute folder, never an entire volume", () => {
+  for (const path of ["/tmp/示例库", "C:\\My Notes", "D:/notes/", "\\\\host\\share\\vault"]) {
+    const saved = normalizeAnalysisSettings({ knowledgeBaseRoot: path });
+    assert.equal(saved.knowledgeBaseRoot, path);
+    assert.equal(saved.archiveOutputRoot, DEFAULT_ANALYSIS_SETTINGS.archiveOutputRoot);
+  }
+  for (const path of ["/", "///", "C:\\", "d:////", "\\\\host\\share", "\\\\host\\share\\",
+    "/tmp/..", "/./", "C:\\notes\\..\\", "\\\\?\\C:\\", "~/vault", "relative",
+    "/tmp/a\n/tmp/b", "/tmp/a\u2028/tmp/b", "/tmp/\u0000vault", ["/tmp/notes"]]) {
+    assert.throws(() => normalizeAnalysisSettings({ knowledgeBaseRoot: path }), /知识库根目录/, JSON.stringify(path));
+  }
 });

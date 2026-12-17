@@ -26,7 +26,10 @@
           <p id="feedbackStatus" class="settingsStatus hidden" role="status"></p>
           <label for="archiveOutputRoot">Obsidian 收藏目录</label>
           <input id="archiveOutputRoot" type="text" spellcheck="false" autocomplete="off" aria-describedby="archivePathHelp">
-          <p id="archivePathHelp" class="settingsHelp">仅作为收藏指令中的保存目的地；扩展不会创建目录或写入笔记。</p>
+          <p id="archivePathHelp" class="settingsHelp">模型只在这里查重、比较旧文和保存新文章。</p>
+          <label for="knowledgeBaseRoot">知识库根目录（可选，只读）</label>
+          <input id="knowledgeBaseRoot" type="text" spellcheck="false" autocomplete="off" placeholder="留空关闭专题建议" aria-describedby="knowledgeBaseHelp">
+          <p id="knowledgeBaseHelp" class="settingsHelp">填入知识库的绝对路径。此路径会随收藏指令复制给模型。收藏成功后，模型可按导航查阅相关专题，只给建议，不改旧笔记。</p>
           <div class="settingsActions">
             <button id="saveSettings" class="secondary" type="button">保存设置</button>
             <button id="resetSettings" class="link" type="button">恢复默认</button>
@@ -39,6 +42,7 @@
         <div>
           <strong id="archiveActionTitle">收藏到 Obsidian</strong>
           <p>粘贴到已有文章分析对话；仅复制指令，不代表已保存。</p>
+          <p id="topicReviewHint" class="hidden">已启用收藏后专题建议</p>
         </div>
         <button id="copyArchivePrompt" class="secondary" type="button">复制收藏指令</button>
       </section>

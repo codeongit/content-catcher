@@ -38,6 +38,7 @@ def main():
     assert 'id="copyFeedbackPrompt"' in html
     assert 'id="copyArchivePrompt"' in html
     assert 'id="archiveOutputRoot"' in html
+    assert 'id="knowledgeBaseRoot"' in html
     assert 'id="readiness"' in html
     assert html.index('class="actions"') < html.index('class="tabs"')
 
@@ -66,12 +67,15 @@ def main():
 
     analysis_settings = (EXTENSION / "analysis-settings.js").read_text()
     assert "archiveOutputRoot" in analysis_settings
+    assert "knowledgeBaseRoot" in analysis_settings
 
     archive_prompt = (EXTENSION / "archive-prompt.js").read_text()
     for marker in [
         "ARCHIVE_PROMPT_VERSION",
         "buildArchivePrompt",
         "archiveOutputRoot",
+        "knowledgeBaseRoot",
+        "archive-v4",
     ]:
         assert marker in archive_prompt, f"Missing archive prompt capability: {marker}"
 
@@ -116,6 +120,7 @@ def main():
         ROOT / "docs/decisions/0011-evidence-index-and-analysis-contract.md",
         ROOT / "docs/decisions/0012-decision-oriented-plain-language-analysis.md",
         ROOT / "docs/decisions/0013-readable-archive-source.md",
+        ROOT / "docs/decisions/0026-vault-topic-suggestions.md",
         ROOT / "tests/analysis-settings.test.mjs",
         ROOT / "tests/archive-prompt.test.mjs",
         ROOT / "tests/popup.test.mjs",

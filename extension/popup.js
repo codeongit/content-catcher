@@ -13,6 +13,8 @@ function renderSettings() {
   $("#analysisPreferences").value = activeSettings.preferences;
   $("#feedbackOutputRoot").value = activeSettings.feedbackOutputRoot;
   $("#archiveOutputRoot").value = activeSettings.archiveOutputRoot;
+  $("#knowledgeBaseRoot").value = activeSettings.knowledgeBaseRoot;
+  $("#topicReviewHint").classList.toggle("hidden", !activeSettings.knowledgeBaseRoot);
 }
 
 function showStatus(selector, message, isError = false) {
@@ -158,7 +160,8 @@ $("#copyEvidence").addEventListener("click", () => {
 $("#copyArchivePrompt").addEventListener("click", async () => {
   const button = $("#copyArchivePrompt");
   try {
-    await navigator.clipboard.writeText(buildArchivePrompt({ archiveOutputRoot: activeSettings.archiveOutputRoot }));
+    const { archiveOutputRoot, knowledgeBaseRoot } = activeSettings;
+    await navigator.clipboard.writeText(buildArchivePrompt({ archiveOutputRoot, knowledgeBaseRoot }));
     showCopied(button, "复制收藏指令");
     showArchiveStatus("收藏指令已复制。");
   } catch (error) {
@@ -170,7 +173,8 @@ $("#saveSettings").addEventListener("click", () => {
   saveSettings({
     preferences: $("#analysisPreferences").value,
     feedbackOutputRoot: $("#feedbackOutputRoot").value,
-    archiveOutputRoot: $("#archiveOutputRoot").value
+    archiveOutputRoot: $("#archiveOutputRoot").value,
+    knowledgeBaseRoot: $("#knowledgeBaseRoot").value
   }, "设置已保存，后续复制时生效。");
 });
 $("#resetSettings").addEventListener("click", () => {

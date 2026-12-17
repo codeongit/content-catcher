@@ -2,6 +2,7 @@
 
 - Status: Accepted
 - Date: 2026-12-11
+- Partially superseded by: [ADR-0026](0026-vault-topic-suggestions.md)（2026-12-17）更新收藏指令版本和保存后的只读范围。
 - Partially supersedes: [ADR-0009](0009-conversational-feedback.md)、[ADR-0011](0011-evidence-index-and-analysis-contract.md)、[ADR-0014](0014-readable-evidence-references.md)、[ADR-0023](0023-core-logic-and-takeaways.md)、[ADR-0024](0024-structured-prompts-and-archive-summary.md) 中有关默认输入内容与分析提示版本的约定。
 
 ## Context
